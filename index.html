@@ -1471,7 +1471,9 @@ function rtApply() {
 </script>
 <!-- ===== SFÂRȘIT OPTIMIZARE TRASEU ===== -->
 
-<!-- ===== NAVIGARE PE HARTĂ ===== -->
+<!-- ===== NAVIGARE PE HARTĂ (3D) ===== -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
 <style>
   #nvOpen{display:block;width:calc(100% - 32px);max-width:668px;margin:12px auto 0;padding:16px;border:none;border-radius:16px;background:#2563eb;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
   #nv{position:fixed;inset:0;z-index:350;display:none;flex-direction:column;background:var(--bg-base)}
@@ -1483,6 +1485,9 @@ function rtApply() {
   #nvName{font-size:16px;font-weight:700;margin-bottom:8px}
   .nv-row{display:flex;gap:8px;margin-top:8px}
   .nv-row button{flex:1;padding:13px 6px;border:none;border-radius:13px;font-size:14px;font-weight:700;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+  .nv-stop{display:flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 6px;border-radius:15px;background:#d4af37;color:#0a0f1c;font:800 13px sans-serif;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.45)}
+  .nv-stop.done{background:#10b981;color:#fff}
+  .nv-stop.next{background:#ef4444;color:#fff;min-width:38px;height:38px;border-radius:19px;font-size:16px}
   .nv-me{width:18px;height:18px;border-radius:50%;background:#2f6bff;border:3px solid #fff;box-shadow:0 0 0 7px rgba(47,107,255,.3)}
 </style>
 <div id="nv">
@@ -1496,13 +1501,17 @@ function rtApply() {
     </div>
     <div class="nv-row">
       <button type="button" onclick="nvFollowMe()">📍 Pe mine</button>
+      <button type="button" onclick="nvOverview()">🗺️ Toată cursa</button>
+      <button type="button" onclick="nv3D()" id="nvDim">2D</button>
+    </div>
+    <div class="nv-row">
       <button type="button" onclick="nvWaze()" style="background:#0891b2">Waze</button>
       <button type="button" onclick="nvClose()">✕ Închide</button>
     </div>
   </div>
 </div>
 <script>
-const nv = { map:null, layer:null, me:null, pos:null, target:null, route:null, skipped:new Set(),
+const nv = { map:null, ready:false, markers:[], pitch:60, bearing:0, me:null, pos:null, target:null, route:null, skipped:new Set(),
   watch:null, follow:true, last:0, run:0, wake:null, course:null };
 
 (function () {
@@ -1532,19 +1541,29 @@ function nvPick() {
 
 function nvStart() {
   if (!courses[activeTab]) return;
-  if (typeof L === "undefined" || !navigator.geolocation) return showToast("❌ Harta sau GPS indisponibil", 3000);
+  if (typeof maplibregl === "undefined" || !navigator.geolocation) return showToast("❌ Harta sau GPS indisponibil", 3000);
   nv.course = courses[activeTab];
   nv.skipped.clear(); nv.pos = null; nv.follow = true;
   document.getElementById("nv").classList.add("open");
   if (!nv.map) {
-    nv.map = L.map("nvMap", { zoomControl:false }).setView([45.94, 24.97], 7);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      { maxZoom:19, attribution:"© OpenStreetMap · OSRM" }).addTo(nv.map);
-    nv.layer = L.layerGroup().addTo(nv.map);
-    nv.map.on("dragstart", () => nv.follow = false);
+    try {
+      nv.map = new maplibregl.Map({ container:"nvMap", style:"https://tiles.openfreemap.org/styles/liberty",
+        center:[24.97, 45.94], zoom:6, pitch:nv.pitch });
+    } catch (e) { nvClose(); return showToast("❌ Telefonul nu suportă harta 3D. Folosește Waze.", 4000); }
+    nv.map.on("load", () => {
+      [["all", "#7c3aed", 5], ["leg", "#2563eb", 9]].forEach(([id, color, width]) => {
+        nv.map.addSource(id, { type:"geojson", data:nvLine([]) });
+        nv.map.addLayer({ id, type:"line", source:id, layout:{ "line-cap":"round", "line-join":"round" },
+          paint:{ "line-color":color, "line-width":width, "line-opacity":.85 } });
+      });
+      nv.ready = true;
+      nvShowTarget();
+    });
+    ["dragstart", "rotatestart", "zoomstart"].forEach(ev =>
+      nv.map.on(ev, e => { if (e.originalEvent) nv.follow = false; }));
   }
   if (nv.me) { nv.me.remove(); nv.me = null; }
-  setTimeout(() => nv.map.invalidateSize(), 100);
+  setTimeout(() => nv.map.resize(), 100);
   navigator.wakeLock?.request("screen").then(w => nv.wake = w).catch(() => {});
   nvShowTarget();
   if (nv.watch !== null) navigator.geolocation.clearWatch(nv.watch);
@@ -1553,33 +1572,103 @@ function nvStart() {
     { enableHighAccuracy:true, maximumAge:2000, timeout:20000 });
 }
 
+function nvLine(points) {
+  return { type:"Feature", geometry:{ type:"LineString", coordinates:points.map(p => [p.lng, p.lat]) } };
+}
+
+/* toate punctele rămase, în ordinea din listă, apoi firma */
+function nvRemaining() {
+  const pts = nv.course.customers
+    .filter(c => !isDelivered(c) && !nv.skipped.has(c.name))
+    .map(rtPoint).filter(p => p && p.lat !== undefined);
+  const home = nvCompany();
+  return home ? [...pts, home] : pts;
+}
+
+function nvMarker(p, html, label) {
+  const el = document.createElement("div");
+  el.innerHTML = html;
+  return new maplibregl.Marker({ element:el }).setLngLat([p.lng, p.lat])
+    .setPopup(new maplibregl.Popup({ offset:18 }).setText(label)).addTo(nv.map);
+}
+
+function nvMarkers() {
+  nv.markers.forEach(m => m.remove()); nv.markers = [];
+  nv.course.customers.forEach((c, i) => {
+    const p = rtPoint(c);
+    if (!p || p.lat === undefined) return;
+    const cls = isDelivered(c) ? "done" : nv.target?.c === c ? "next" : "";
+    nv.markers.push(nvMarker(p, `<div class="nv-stop ${cls}">${i + 1}</div>`, `${i + 1}. ${c.name}`));
+  });
+  const home = nvCompany();
+  if (home) nv.markers.push(nvMarker(home, `<div class="nv-stop">🏢</div>`, "Sediul firmei"));
+}
+
+/* linia care leagă 1 → 2 → 3 → ... → firmă */
+async function nvFullRoute() {
+  const run = nv.run, pts = [...(nv.pos ? [nv.pos] : []), ...nvRemaining()];
+  let line = pts;
+  if (pts.length > 1) {
+    try {
+      const d = await rtOsrm("route", pts.slice(0, 100), "overview=full&geometries=geojson");
+      line = d.routes[0].geometry.coordinates.map(c => ({ lng:c[0], lat:c[1] }));
+    } catch (e) { /* linie dreaptă între puncte */ }
+  }
+  if (run === nv.run) nv.map.getSource("all").setData(nvLine(line.length > 1 ? line : []));
+}
+
+function nvOverview() {
+  const pts = [...(nv.pos ? [nv.pos] : []), ...nvRemaining()];
+  if (!pts.length) return;
+  nv.follow = false;
+  const box = new maplibregl.LngLatBounds();
+  pts.forEach(p => box.extend([p.lng, p.lat]));
+  nv.map.fitBounds(box, { padding:50, pitch:nv.pitch ? 40 : 0, bearing:0, maxZoom:15 });
+}
+
+function nv3D() {
+  nv.pitch = nv.pitch ? 0 : 60;
+  document.getElementById("nvDim").textContent = nv.pitch ? "2D" : "3D";
+  nv.map.easeTo({ pitch:nv.pitch });
+}
+
 function nvText(main, small) {
   document.getElementById("nvTop").innerHTML = escape(main) + `<small>${escape(small || "")}</small>`;
 }
 
 function nvShowTarget() {
-  nv.run++; nv.route = null; nv.last = 0;
+  if (!document.getElementById("nv").classList.contains("open")) return;
+  nv.run++; nv.route = null; nv.last = 0; nv.fullDone = false;
   nv.target = nvPick();
-  nv.layer.clearLayers();
   document.getElementById("nvName").textContent = nv.target ? nv.target.name : "✅ Cursa terminată";
   document.getElementById("nvDone").disabled = !nv.target?.c;
+  if (nv.ready) {
+    nv.map.getSource("leg").setData(nvLine([]));
+    nvMarkers();
+    nvFullRoute();
+    nv.fullDone = !!nv.pos;
+  }
   if (!nv.target) return nvText("✅ Gata", "Salvează sediul firmei pentru drumul de întoarcere.");
-  const p = nv.target.p;
-  L.marker([p.lat, p.lng]).addTo(nv.layer).bindPopup(escape(nv.target.name));
   nvText("📡 Caut locația ta...");
-  if (nv.pos) nvRoute();
+  if (nv.pos && nv.ready) nvRoute();
+}
+
+function nvCamera() {
+  nv.map.easeTo({ center:[nv.pos.lng, nv.pos.lat], zoom:17, pitch:nv.pitch, bearing:nv.bearing,
+    padding:{ top:160, bottom:0, left:0, right:0 }, duration:800 });
 }
 
 function nvMove(g) {
   nv.pos = { lat:g.coords.latitude, lng:g.coords.longitude };
-  const ll = [nv.pos.lat, nv.pos.lng];
+  if (g.coords.speed > 1.5 && isFinite(g.coords.heading)) nv.bearing = g.coords.heading;
   if (!nv.me) {
-    nv.me = L.marker(ll, { icon:L.divIcon({ className:"", html:'<div class="nv-me"></div>', iconSize:[18,18] }), zIndexOffset:1000 }).addTo(nv.map);
-    if (nv.follow) nv.map.setView(ll, 16);
-  } else {
-    nv.me.setLatLng(ll);
-    if (nv.follow) nv.map.panTo(ll);
-  }
+    const el = document.createElement("div");
+    el.innerHTML = '<div class="nv-me"></div>';
+    nv.me = new maplibregl.Marker({ element:el }).setLngLat([nv.pos.lng, nv.pos.lat]).addTo(nv.map);
+  } else nv.me.setLngLat([nv.pos.lng, nv.pos.lat]);
+  if (nv.follow) nvCamera();
+  if (!nv.ready) return;
+  if (!nv.fullDone) { nv.fullDone = true; nvFullRoute(); }
   if (!nv.target) return;
   /* recalculează la 20 s, sau mai repede dacă ai ieșit de pe traseu */
   const age = Date.now() - nv.last;
@@ -1605,8 +1694,7 @@ async function nvRoute() {
     if (run !== nv.run) return;
     const r = d.routes[0];
     nv.route = r.geometry.coordinates.map(c => ({ lat:c[1], lng:c[0] }));
-    if (nv.line) nv.line.remove();
-    nv.line = L.polyline(nv.route.map(q => [q.lat, q.lng]), { color:"#2563eb", weight:7, opacity:.85 }).addTo(nv.layer);
+    nv.map.getSource("leg").setData(nvLine(nv.route));
     const step = r.legs[0].steps[1];
     const m = r.legs[0].steps[0]?.distance || 0;
     const far = m > 950 ? (m / 1000).toFixed(1) + " km" : Math.round(m / 10) * 10 + " m";
@@ -1631,7 +1719,7 @@ function nvSkip() {
 }
 function nvFollowMe() {
   nv.follow = true;
-  if (nv.pos) nv.map.setView([nv.pos.lat, nv.pos.lng], 17);
+  if (nv.pos) nvCamera();
 }
 function nvWaze() {
   if (nv.target) window.open(`https://waze.com/ul?ll=${nv.target.p.lat},${nv.target.p.lng}&navigate=yes`, "_blank");
