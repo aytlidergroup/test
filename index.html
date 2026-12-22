@@ -1471,5 +1471,180 @@ function rtApply() {
 </script>
 <!-- ===== SFÂRȘIT OPTIMIZARE TRASEU ===== -->
 
+<!-- ===== NAVIGARE PE HARTĂ ===== -->
+<style>
+  #nvOpen{display:block;width:calc(100% - 32px);max-width:668px;margin:12px auto 0;padding:16px;border:none;border-radius:16px;background:#2563eb;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+  #nv{position:fixed;inset:0;z-index:350;display:none;flex-direction:column;background:var(--bg-base)}
+  #nv.open{display:flex}
+  #nvTop{padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#0f172a;font-size:19px;font-weight:800;line-height:1.35}
+  #nvTop small{display:block;font-size:13px;font-weight:500;color:var(--text-muted)}
+  #nvMap{flex:1;min-height:0}
+  #nvBar{padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#0f172a}
+  #nvName{font-size:16px;font-weight:700;margin-bottom:8px}
+  .nv-row{display:flex;gap:8px;margin-top:8px}
+  .nv-row button{flex:1;padding:13px 6px;border:none;border-radius:13px;font-size:14px;font-weight:700;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+  .nv-me{width:18px;height:18px;border-radius:50%;background:#2f6bff;border:3px solid #fff;box-shadow:0 0 0 7px rgba(47,107,255,.3)}
+</style>
+<div id="nv">
+  <div id="nvTop"></div>
+  <div id="nvMap"></div>
+  <div id="nvBar">
+    <div id="nvName"></div>
+    <div class="nv-row">
+      <button type="button" onclick="nvDelivered()" id="nvDone" style="background:#10b981">✓ Livrat → următorul</button>
+      <button type="button" onclick="nvSkip()">⏭ Sari peste</button>
+    </div>
+    <div class="nv-row">
+      <button type="button" onclick="nvFollowMe()">📍 Pe mine</button>
+      <button type="button" onclick="nvWaze()" style="background:#0891b2">Waze</button>
+      <button type="button" onclick="nvClose()">✕ Închide</button>
+    </div>
+  </div>
+</div>
+<script>
+const nv = { map:null, layer:null, me:null, pos:null, target:null, route:null, skipped:new Set(),
+  watch:null, follow:true, last:0, run:0, wake:null, course:null };
+
+(function () {
+  const b = document.createElement("button");
+  b.id = "nvOpen"; b.type = "button"; b.textContent = "▶ Pornește navigarea";
+  b.onclick = nvStart;
+  document.getElementById("app").before(b);
+})();
+
+function nvCompany() {
+  const m = lsGet("ayt_rtDepot", "").match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  return m ? { lat:+m[1], lng:+m[2] } : null;
+}
+
+/* următorul: primul nelivrat din listă; la final, firma */
+function nvPick() {
+  const list = nv.course.customers;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (isDelivered(c) || nv.skipped.has(c.name)) continue;
+    const p = rtPoint(c);
+    if (p && p.lat !== undefined) return { c, p, i, name:`${i + 1}. ${c.name}` };
+  }
+  const p = nvCompany();
+  return p ? { p, name:"🏢 Înapoi la firmă" } : null;
+}
+
+function nvStart() {
+  if (!courses[activeTab]) return;
+  if (typeof L === "undefined" || !navigator.geolocation) return showToast("❌ Harta sau GPS indisponibil", 3000);
+  nv.course = courses[activeTab];
+  nv.skipped.clear(); nv.pos = null; nv.follow = true;
+  document.getElementById("nv").classList.add("open");
+  if (!nv.map) {
+    nv.map = L.map("nvMap", { zoomControl:false }).setView([45.94, 24.97], 7);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      { maxZoom:19, attribution:"© OpenStreetMap · OSRM" }).addTo(nv.map);
+    nv.layer = L.layerGroup().addTo(nv.map);
+    nv.map.on("dragstart", () => nv.follow = false);
+  }
+  if (nv.me) { nv.me.remove(); nv.me = null; }
+  setTimeout(() => nv.map.invalidateSize(), 100);
+  navigator.wakeLock?.request("screen").then(w => nv.wake = w).catch(() => {});
+  nvShowTarget();
+  if (nv.watch !== null) navigator.geolocation.clearWatch(nv.watch);
+  nv.watch = navigator.geolocation.watchPosition(nvMove,
+    () => nvText("⚠️ Nu primesc locația", "Permite accesul la locație în browser."),
+    { enableHighAccuracy:true, maximumAge:2000, timeout:20000 });
+}
+
+function nvText(main, small) {
+  document.getElementById("nvTop").innerHTML = escape(main) + `<small>${escape(small || "")}</small>`;
+}
+
+function nvShowTarget() {
+  nv.run++; nv.route = null; nv.last = 0;
+  nv.target = nvPick();
+  nv.layer.clearLayers();
+  document.getElementById("nvName").textContent = nv.target ? nv.target.name : "✅ Cursa terminată";
+  document.getElementById("nvDone").disabled = !nv.target?.c;
+  if (!nv.target) return nvText("✅ Gata", "Salvează sediul firmei pentru drumul de întoarcere.");
+  const p = nv.target.p;
+  L.marker([p.lat, p.lng]).addTo(nv.layer).bindPopup(escape(nv.target.name));
+  nvText("📡 Caut locația ta...");
+  if (nv.pos) nvRoute();
+}
+
+function nvMove(g) {
+  nv.pos = { lat:g.coords.latitude, lng:g.coords.longitude };
+  const ll = [nv.pos.lat, nv.pos.lng];
+  if (!nv.me) {
+    nv.me = L.marker(ll, { icon:L.divIcon({ className:"", html:'<div class="nv-me"></div>', iconSize:[18,18] }), zIndexOffset:1000 }).addTo(nv.map);
+    if (nv.follow) nv.map.setView(ll, 16);
+  } else {
+    nv.me.setLatLng(ll);
+    if (nv.follow) nv.map.panTo(ll);
+  }
+  if (!nv.target) return;
+  /* recalculează la 20 s, sau mai repede dacă ai ieșit de pe traseu */
+  const age = Date.now() - nv.last;
+  const off = nv.route && Math.min(...nv.route.map(q => rtKm(nv.pos, q))) > 0.08;
+  if (age > 20000 || (off && age > 5000)) nvRoute();
+}
+
+function nvInstruction(step) {
+  if (!step) return "Mergi spre destinație";
+  const m = step.maneuver, road = step.name ? " pe " + step.name : "";
+  const dir = { left:"la stânga", right:"la dreapta", "slight left":"ușor stânga", "slight right":"ușor dreapta",
+    "sharp left":"brusc stânga", "sharp right":"brusc dreapta", straight:"înainte", uturn:"înapoi (întoarcere)" }[m.modifier] || "înainte";
+  if (m.type === "arrive") return "Ajungi la destinație";
+  if (m.type === "roundabout" || m.type === "rotary") return `Sens giratoriu, ieșirea ${m.exit || ""}${road}`;
+  return `Virează ${dir}${road}`.replace("Virează înainte", "Continuă înainte");
+}
+
+async function nvRoute() {
+  const run = nv.run, target = nv.target;
+  nv.last = Date.now();
+  try {
+    const d = await rtOsrm("route", [nv.pos, target.p], "overview=full&geometries=geojson&steps=true");
+    if (run !== nv.run) return;
+    const r = d.routes[0];
+    nv.route = r.geometry.coordinates.map(c => ({ lat:c[1], lng:c[0] }));
+    if (nv.line) nv.line.remove();
+    nv.line = L.polyline(nv.route.map(q => [q.lat, q.lng]), { color:"#2563eb", weight:7, opacity:.85 }).addTo(nv.layer);
+    const step = r.legs[0].steps[1];
+    const m = r.legs[0].steps[0]?.distance || 0;
+    const far = m > 950 ? (m / 1000).toFixed(1) + " km" : Math.round(m / 10) * 10 + " m";
+    nvText(`${far}: ${nvInstruction(step)}`,
+      `Rămas ${(r.distance / 1000).toFixed(1)} km · ~${Math.max(1, Math.round(r.duration / 60))} min (fără trafic)`);
+  } catch (e) {
+    if (run === nv.run) nvText("⚠️ Nu pot calcula drumul", "Folosește butonul Waze.");
+  }
+}
+
+function nvDelivered() {
+  if (!nv.target?.c) return;
+  activeTab = Math.max(0, courses.indexOf(nv.course));
+  const i = nv.course.customers.indexOf(nv.target.c);
+  if (courses[activeTab] !== nv.course || i < 0) return showToast("⚠️ Datele s-au schimbat. Repornește navigarea.", 3000);
+  toggleDelivered({ preventDefault(){}, stopPropagation(){} }, i);
+  nvShowTarget();
+}
+function nvSkip() {
+  if (!nv.target?.c) return;
+  nv.skipped.add(nv.target.c.name); nvShowTarget();
+}
+function nvFollowMe() {
+  nv.follow = true;
+  if (nv.pos) nv.map.setView([nv.pos.lat, nv.pos.lng], 17);
+}
+function nvWaze() {
+  if (nv.target) window.open(`https://waze.com/ul?ll=${nv.target.p.lat},${nv.target.p.lng}&navigate=yes`, "_blank");
+}
+function nvClose() {
+  nv.run++;
+  if (nv.watch !== null) navigator.geolocation.clearWatch(nv.watch);
+  nv.watch = null;
+  nv.wake?.release().catch(() => {}); nv.wake = null;
+  document.getElementById("nv").classList.remove("open");
+}
+</script>
+<!-- ===== SFÂRȘIT NAVIGARE ===== -->
+
 </body>
 </html>
