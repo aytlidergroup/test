@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" type="image/jpeg" href="images.jpg">
+<link rel="apple-touch-icon" href="images.jpg">
+<title>AYT Livrare</title>
+<style>
+  :root {
+    --bg-base: #0a0f1c;
+    --bg-card: rgba(30, 41, 59, 0.6);
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent: #d4af37;
+    --success: #10b981;
+    --success-bg: rgba(16, 185, 129, 0.15);
+    --delivered: #38bdf8;
+    --delivered-bg: rgba(56, 189, 248, 0.16);
+    --warning: #f59e0b;
+    --warning-bg: rgba(245, 158, 11, 0.15);
+    --border-radius: 20px;
+    --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0; font-family: var(--font-family);
+    background-color: var(--bg-base); color: var(--text-main);
+    min-height: 100vh; padding-top: env(safe-area-inset-top);
+    padding-bottom: calc(50px + env(safe-area-inset-bottom));
+    background-image:
+      radial-gradient(circle at 15% 50%, rgba(212, 175, 55, 0.08), transparent 25%),
+      radial-gradient(circle at 85% 30%, rgba(56, 189, 248, 0.08), transparent 25%);
+    background-attachment: fixed; overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; position: sticky; top: 0; z-index: 50;
+    background: rgba(10, 15, 28, 0.7);
+    backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    gap: 8px;
+  }
+
+  .icon-btn {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text-main); width: 44px; height: 44px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    text-decoration: none; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .icon-btn:active { transform: scale(0.92); background: rgba(255,255,255,0.15); }
+  .icon-btn svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+  .header-center { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: center; overflow: hidden; }
+  .header-logo { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #000; border: 1px solid rgba(212, 175, 55, 0.3); }
+  .header-title { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.3px; }
+  .header-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .header-actions .icon-btn { width: 40px; height: 40px; border-radius: 12px; }
+  .icon-btn.spinning svg { animation: spin 0.8s linear infinite; }
+
+  .drawer-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    z-index: 90; opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+  }
+  .drawer-overlay.open { opacity: 1; pointer-events: auto; }
+
+  .drawer {
+    position: fixed; top: 0; left: -320px; width: 310px; height: 100vh;
+    background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    z-index: 100; border-right: 1px solid rgba(255,255,255,0.1);
+    transition: left 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+    display: flex; flex-direction: column; padding-top: env(safe-area-inset-top);
+  }
+  .drawer.open { left: 0; }
+
+  .drawer-header { padding: 24px 20px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; gap: 12px; }
+  .drawer-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: #000; border: 2px solid var(--accent); }
+  .drawer-title { font-size: 18px; font-weight: 700; color: var(--text-main); flex: 1; }
+
+  .drawer-list { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+
+  .driver-item {
+    background: rgba(255,255,255,0.03); border-radius: 14px; padding: 16px;
+    display: flex; justify-content: space-between; align-items: center;
+    cursor: pointer; border: 1px solid transparent; transition: all 0.2s;
+  }
+  .driver-item.active { border-color: rgba(212, 175, 55, 0.3); background: rgba(212, 175, 55, 0.1); }
+  .driver-name { font-size: 15px; font-weight: 600; color: var(--text-main); }
+  .driver-badge { background: rgba(255,255,255,0.1); padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+  .driver-item.active .driver-badge { background: var(--accent); color: #000; }
+
+  .container { padding: 16px; max-width: 700px; margin: 0 auto; position: relative; }
+
+  .store {
+    background: var(--bg-card);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-radius: var(--border-radius); margin-bottom: 12px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    position: relative;
+  }
+
+  .store.dragging {
+    opacity: 0.92;
+    transform: scale(1.03);
+    border-color: var(--accent);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(212, 175, 55, 0.35);
+    z-index: 40;
+    background: rgba(30, 41, 59, 0.95);
+  }
+
+  .store.drag-over-top {
+    border-top: 3px solid var(--accent);
+  }
+
+  .store-header { padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+  .drag-handle {
+    display: flex; align-items: center; justify-content: center;
+    width: 34px; height: 42px; border-radius: 10px;
+    color: var(--text-muted); cursor: grab; flex-shrink: 0;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+    transition: color 0.15s, background 0.15s;
+  }
+  .drag-handle:active, .store.dragging .drag-handle {
+    cursor: grabbing;
+    color: var(--accent);
+    background: rgba(212, 175, 55, 0.14);
+    border-color: rgba(212, 175, 55, 0.35);
+  }
+  .drag-handle svg { width: 18px; height: 18px; fill: currentColor; }
+
+  .store-info { flex: 1; min-width: 0; cursor: pointer; }
+  .store-name-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+  .store-index { font-size: 12px; font-weight: 700; color: var(--accent); background: rgba(212, 175, 55, 0.12); padding: 2px 7px; border-radius: 6px; flex-shrink: 0; margin-top: 2px; }
+  .store-name {
+    font-size: 16px; font-weight: 600; letter-spacing: -0.2px; line-height: 1.35;
+    flex: 1; min-width: 0;
+    white-space: normal; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .store.open .store-name { display: block; -webkit-line-clamp: unset; overflow: visible; }
+
+  .btn-location {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(212, 175, 55, 0.1); color: var(--accent);
+    width: 30px; height: 30px; border-radius: 8px; text-decoration: none;
+    border: 1px solid rgba(212, 175, 55, 0.2); transition: all 0.2s;
+    flex-shrink: 0; cursor: pointer;
+  }
+  .btn-location svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .btn-location:active { background: rgba(212, 175, 55, 0.3); transform: scale(0.95); }
+
+  .btn-location.disabled {
+    background: rgba(255, 255, 255, 0.03); color: var(--text-muted);
+    border-color: rgba(255, 255, 255, 0.05); cursor: not-allowed; opacity: 0.4;
+  }
+
+  .status-row {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  }
+
+  .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+  .status-badge.done { background: var(--success-bg); color: var(--success); }
+  .status-badge.wait { background: var(--warning-bg); color: var(--warning); }
+  .status-badge.delivered-tag { background: var(--delivered-bg); color: var(--delivered); }
+
+  .btn-deliver {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 12px; border-radius: 9px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.12);
+    color: var(--delivered);
+    font-size: 12px; font-weight: 700; cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .btn-deliver:active { transform: scale(0.94); }
+  .btn-deliver.is-delivered {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(16, 185, 129, 0.45);
+    color: var(--success);
+  }
+  .btn-deliver:disabled { opacity: 0.6; cursor: wait; }
+
+  .icon-arrow {
+    width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.05);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); cursor: pointer;
+  }
+  .icon-arrow svg { width: 18px; height: 18px; stroke: var(--text-muted); stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .store.open .icon-arrow { transform: rotate(180deg); background: rgba(255,255,255,0.1); }
+  .store.open .icon-arrow svg { stroke: var(--text-main); }
+
+  .store-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.4s cubic-bezier(0.32, 0.72, 0, 1); background: rgba(0,0,0,0.15); }
+  .store.open .store-body { grid-template-rows: 1fr; }
+  .store-body-inner { overflow: hidden; padding: 0 20px; opacity: 0; transition: opacity 0.3s ease, padding 0.3s ease; }
+  .store.open .store-body-inner { padding: 16px 20px; opacity: 1; }
+
+  .product { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: rgba(255,255,255,0.03); border-radius: 12px; margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.02); }
+  .product:last-child { margin-bottom: 0; }
+  .pname { font-size: 14px; color: var(--text-muted); font-weight: 500; flex: 1; padding-right: 12px; word-break: break-word; white-space: pre-line; }
+  .pval { font-size: 15px; font-weight: 700; color: var(--accent); background: rgba(212, 175, 55, 0.1); padding: 4px 12px; border-radius: 8px; white-space: pre-line; text-align: right; }
+
+  .customer-info-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; flex-shrink: 0;
+    border-radius: 50%; border: 1px solid rgba(212,175,55,0.45);
+    background: rgba(212,175,55,0.14); color: var(--accent);
+    font-size: 17px; font-weight: 800; cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+  .customer-info-btn:active { transform: scale(0.92); background: rgba(212,175,55,0.28); }
+  .store.details-open .customer-info-btn {
+    background: var(--accent); color: #0a0f1c;
+  }
+
+  .customer-detail {
+    display: none; margin: 0 16px 14px 60px; padding: 12px 14px;
+    border-radius: 12px; background: rgba(212,175,55,0.09);
+    border: 1px solid rgba(212,175,55,0.22);
+    color: var(--text-main); font-size: 13px; line-height: 1.65;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .store.details-open .customer-detail { display: block; }
+  .customer-detail-title {
+    color: var(--accent); font-weight: 700; margin-bottom: 6px;
+  }
+  .customer-detail-img {
+    width: 100%; max-height: 240px; object-fit: cover;
+    border-radius: 10px; margin-top: 8px; display: block;
+    border: 1px solid rgba(255,255,255,0.14); cursor: zoom-in;
+  }
+  .customer-detail-text + .customer-detail-img { margin-top: 10px; }
+
+  #photoViewer {
+    position: fixed; inset: 0; z-index: 400;
+    background: rgba(5, 10, 20, 0.92); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  #photoViewer.open { display: flex; }
+  #photoViewer img {
+    max-width: 100%; max-height: 88dvh; border-radius: 14px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.65);
+  }
+  #photoViewer .pv-close {
+    position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 16px;
+    width: 42px; height: 42px; border-radius: 50%;
+    background: rgba(255,255,255,0.16); border: none; color: #fff;
+    font-size: 20px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .empty { text-align: center; padding: 60px 20px; color: var(--text-muted); font-size: 15px; }
+  .loading { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 60vh; gap: 20px; }
+  .spinner { width: 32px; height: 32px; border: 3px solid rgba(255,255,255,0.1); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: #fca5a5; padding: 20px; border-radius: var(--border-radius); text-align: center; font-weight: 500; margin: 20px 0; }
+
+  .toast {
+    position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%) translateY(120px);
+    background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(212, 175, 55, 0.4);
+    color: var(--text-main); padding: 10px 20px; border-radius: 30px;
+    font-size: 13px; font-weight: 600; z-index: 300;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+    display: flex; align-items: center; gap: 8px; white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    z-index: 200; display: flex; align-items: flex-end; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: auto; }
+
+  .modal-content {
+    background: rgba(30, 41, 59, 0.9); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    width: 100%; max-width: 500px; border-radius: 24px 24px 0 0;
+    padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+    transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+    border-top: 1px solid rgba(255,255,255,0.1);
+  }
+  .modal-overlay.open .modal-content { transform: translateY(0); }
+  .modal-title { text-align: center; font-size: 18px; font-weight: 600; margin-bottom: 20px; color: var(--text-main); }
+
+  .map-option {
+    display: flex; align-items: center; gap: 16px; padding: 16px;
+    background: rgba(255,255,255,0.05); border-radius: 16px; margin-bottom: 12px;
+    cursor: pointer; text-decoration: none; color: var(--text-main);
+    transition: background 0.2s;
+  }
+  .map-option:active { background: rgba(255,255,255,0.1); }
+  .map-option-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+  .map-option-icon svg { width: 24px; height: 24px; }
+  .map-option-text { font-size: 16px; font-weight: 600; }
+
+  .btn-cancel {
+    width: 100%; padding: 16px; background: rgba(255,255,255,0.1); border: none;
+    border-radius: 16px; color: var(--text-main); font-size: 16px; font-weight: 600;
+    margin-top: 8px; cursor: pointer;
+  }
+  .btn-cancel:active { background: rgba(255,255,255,0.15); }
+
+  /* ===== CHAT ZILNIC ===== */
+  #chatFab {
+    position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
+    width: 54px; height: 54px; border-radius: 50%; border: none;
+    background: var(--accent); color: #0a0f1c; z-index: 60; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  #chatFab:active { transform: scale(0.92); }
+  #chatFab svg { width: 26px; height: 26px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  #chatBadge {
+    position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px;
+    border-radius: 11px; background: #ef4444; color: #fff; font-size: 12px; font-weight: 800;
+    display: none; align-items: center; justify-content: center; border: 2px solid var(--bg-base);
+  }
+  #chatBadge.show { display: flex; }
+
+  #chatPanel {
+    position: fixed; left: 0; bottom: 0; width: 100%; max-width: 500px; height: 72dvh;
+    background: rgba(15, 23, 42, 0.97); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 24px 24px 0 0;
+    z-index: 220; display: flex; flex-direction: column;
+    transform: translateY(110%); transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  #chatPanel.open { transform: translateY(0); }
+
+  .chat-head { display: flex; align-items: center; gap: 8px; padding: 14px 14px 6px; }
+  .chat-title { font-size: 17px; font-weight: 700; flex: 1; }
+  #chatWho {
+    background: rgba(212,175,55,0.12); color: var(--accent); border: 1px solid rgba(212,175,55,0.3);
+    border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 700; cursor: pointer; max-width: 150px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .chat-close {
+    width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(255,255,255,0.1); color: var(--text-main); font-size: 16px; font-weight: 700;
+  }
+  .chat-note { padding: 0 16px 8px; font-size: 12px; color: var(--text-muted); }
+
+  #chatList { flex: 1; overflow-y: auto; padding: 8px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .chat-empty { margin: auto; color: var(--text-muted); font-size: 14px; }
+  .chat-msg { max-width: 82%; align-self: flex-start; }
+  .chat-msg.mine { align-self: flex-end; }
+  .chat-meta { font-size: 11px; color: var(--text-muted); margin: 0 6px 2px; }
+  .chat-msg.mine .chat-meta { text-align: right; }
+  .chat-text {
+    padding: 9px 13px; border-radius: 16px 16px 16px 4px; background: rgba(255,255,255,0.09);
+    font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .chat-msg.mine .chat-text { background: var(--accent); color: #0a0f1c; border-radius: 16px 16px 4px 16px; font-weight: 500; }
+
+  .chat-input-row { display: flex; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid rgba(255,255,255,0.08); }
+  #chatInput {
+    flex: 1; min-width: 0; padding: 12px 14px; border-radius: 14px; font-size: 16px;
+    border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: var(--text-main); outline: none;
+  }
+  #chatSendBtn {
+    width: 48px; border-radius: 14px; border: none; background: var(--accent); color: #0a0f1c;
+    font-size: 18px; font-weight: 800; cursor: pointer;
+  }
+  #chatSendBtn:disabled { opacity: 0.5; }
+
+  #chatPick {
+    display: none; position: absolute; left: 0; right: 0; top: 62px; bottom: 0; z-index: 2;
+    background: rgba(15, 23, 42, 0.99); flex-direction: column; gap: 8px; padding: 16px; overflow-y: auto;
+  }
+  .chat-pick-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .chat-name-input {
+    padding: 14px; border-radius: 14px; font-size: 16px; outline: none;
+    border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: var(--text-main);
+  }
+  .chat-name-go {
+    padding: 14px; border-radius: 14px; border: none; background: var(--accent); color: #0a0f1c;
+    font-size: 16px; font-weight: 800; cursor: pointer;
+  }
+  .chat-name-go:active { transform: scale(0.97); }
+</style>
+</head>
+<body>
+<header class="header">
+  <button class="icon-btn" onclick="toggleDrawer()">
+    <svg viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+  </button>
+
+  <div class="header-center">
+    <img src="images.jpg" alt="AYT Logo" class="header-logo">
+    <div class="header-title" id="headerTitle">Se încarcă...</div>
+  </div>
+
+  <div class="header-actions">
+    <button class="icon-btn" id="refreshBtn" onclick="refreshData()" title="Reîmprospătare">
+      <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+    </button>
+    <a href="#" id="headerLocationBtn" target="_blank" class="icon-btn" title="Deschide link">
+      <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+    </a>
+  </div>
+</header>
+
+<div class="drawer-overlay" id="drawerOverlay" onclick="toggleDrawer()"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-header">
+    <img src="images.jpg" alt="AYT Logo" class="drawer-logo">
+    <div class="drawer-title">Selectează Cursa</div>
+  </div>
+  <div class="drawer-list" id="drawerList"></div>
+</div>
+
+<div class="container" id="app">
+  <div class="loading">
+    <div class="spinner"></div>
+    <div style="color: var(--text-muted); font-size: 14px; font-weight: 500;">Se încarcă datele...</div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Se salvează ordinea...</div>
+
+<div id="photoViewer" onclick="this.classList.remove('open')">
+  <button class="pv-close" type="button" aria-label="Închide">✕</button>
+  <img id="pvImg" alt="Poză locație">
+</div>
+
+<div class="modal-overlay" id="mapModal" onclick="closeMapModal(event)">
+  <div class="modal-content" onclick="event.stopPropagation()">
+    <div class="modal-title">Deschide locația cu...</div>
+
+    <a href="#" id="btnAppleMaps" class="map-option" target="_blank">
+      <div class="map-option-icon" style="background: linear-gradient(135deg, #34C759, #28a745);">
+        <svg viewBox="0 0 24 24" fill="white" stroke="none"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+      </div>
+      <div class="map-option-text">Apple Maps</div>
+    </a>
+
+    <a href="#" id="btnGoogleMaps" class="map-option" target="_blank">
+      <div class="map-option-icon" style="background: white;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#4285F4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3" fill="#4285F4"></circle></svg>
+      </div>
+      <div class="map-option-text">Google Maps</div>
+    </a>
+
+    <a href="#" id="btnWaze" class="map-option" target="_blank">
+      <div class="map-option-icon" style="background: #33ccff;">
+        <svg viewBox="0 0 24 24" fill="white" stroke="none"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+      </div>
+      <div class="map-option-text">Waze</div>
+    </a>
+
+    <button class="btn-cancel" onclick="closeMapModal()">Anulează</button>
+  </div>
+</div>
+
+<!-- ===== CHAT ZILNIC ===== -->
+<button id="chatFab" type="button" onclick="toggleChat()" aria-label="Chat">
+  <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+  <span id="chatBadge"></span>
+</button>
+
+<div id="chatPanel">
+  <div class="chat-head">
+    <div class="chat-title">💬 Chat azi</div>
+    <button id="chatWho" type="button" onclick="chatShowPicker()"></button>
+    <button class="chat-close" type="button" onclick="toggleChat()" aria-label="Închide">✕</button>
+  </div>
+  <div class="chat-note">Mesajele se șterg automat la 00:00</div>
+  <div id="chatPick"></div>
+  <div id="chatList"></div>
+  <div class="chat-input-row">
+    <input id="chatInput" type="text" maxlength="500" placeholder="Scrie un mesaj..." autocomplete="off"
+           onkeydown="if(event.key==='Enter'){chatSend();}">
+    <button id="chatSendBtn" type="button" onclick="chatSend()">➤</button>
+  </div>
+</div>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbw1scAQgfp-AZ8ExrB2T_OHovF7ncvqgEzCQncCJMiYe1a-keLZ33NSYNhqmFG2T5GWpA/exec";
+const HEADER_LOCATION_URL = "https://aytlidergroup.github.io/Ayt-Locatie/";
+
+document.getElementById("headerLocationBtn").href = HEADER_LOCATION_URL;
+
+let courses = [];
+let allLocations = {};
+let activeTab = 0;
+let saveTimeout = null;
+let savingDelivered = new Set();
+
+let dragState = {
+  active: false,
+  sourceIndex: null,
+  currentIndex: null,
+  sourceEl: null
+};
+
+function normName(v) {
+  return String(v || "")
+    .replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function isDelivered(cu) {
+  const val = String(cu?.deliveredStatus || "").trim().toLowerCase();
+  return val === "livrat" || val === "predat" || val === "da" || val === "true";
+}
+
+async function toggleDelivered(e, customerIndex) {
+  e.preventDefault();
+  e.stopPropagation();
+  if (dragState.active) return;
+
+  const course = courses[activeTab];
+  const cu = course?.customers?.[customerIndex];
+  if (!course || !cu) return;
+
+  const opKey = normName(course.name) + "::" + normName(cu.name);
+  if (savingDelivered.has(opKey)) return;
+
+  const prevVal = cu.deliveredStatus || "";
+  const nextDelivered = !isDelivered(cu);
+  cu.deliveredStatus = nextDelivered ? "Livrat" : "";
+  savingDelivered.add(opKey);
+  render();
+
+  showToast("⏳ Se actualizează coloana AB...", 0);
+
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "markDelivered",
+        courseName: course.name,
+        customerName: cu.name,
+        delivered: nextDelivered
+      })
+    });
+
+    const result = await response.json();
+    if (result.status === "success") {
+      cu.deliveredStatus = result.value || "";
+      render();
+      showToast(nextDelivered ? "✅ Salvate în AB: Livrat" : "✅ Șters din AB", 2200);
+    } else {
+      cu.deliveredStatus = prevVal;
+      render();
+      showToast("⚠️ Eroare AB: " + (result.message || ""), 3500);
+    }
+  } catch (err) {
+    cu.deliveredStatus = prevVal;
+    render();
+    showToast("❌ Eroare de rețea la salvare!", 3500);
+  } finally {
+    savingDelivered.delete(opKey);
+  }
+}
+
+function getLocationDetails(cu) {
+  if (!cu) return "";
+  const loc = cu.location || allLocations[normName(cu.name)] || {};
+  return String(loc.colI || loc.detali || cu.detali || "").trim();
+}
+
+function getLocationPhoto(cu) {
+  if (!cu) return "";
+  const loc = cu.location || allLocations[normName(cu.name)] || {};
+  return String(loc.colJ || loc.photo || cu.photo || "").trim();
+}
+
+function openPhotoViewer(e, src) {
+  e.preventDefault();
+  e.stopPropagation();
+  if (!src) return;
+  document.getElementById("pvImg").src = src;
+  document.getElementById("photoViewer").classList.add("open");
+}
+
+async function loadData() {
+  try {
+    const res = await fetch(API_URL);
+    const data = await res.json();
+    courses = data.courses || [];
+    allLocations = data.allLocations || {};
+    render();
+  } catch (e) {
+    document.getElementById("app").innerHTML = `<div class="error">Eroare de conexiune.<br>Vă rugăm verificați internetul.</div>`;
+  }
+}
+
+async function refreshData() {
+  if (dragState.active) return;
+  const btn = document.getElementById("refreshBtn");
+  if (btn.classList.contains("spinning")) return;
+  btn.classList.add("spinning");
+  try {
+    const res = await fetch(API_URL + "?t=" + Date.now(), { cache: "no-store" });
+    const data = await res.json();
+    courses = data.courses || [];
+    allLocations = data.allLocations || {};
+    if (activeTab >= courses.length) activeTab = 0;
+    render();
+    showToast("✅ Date actualizate", 1800);
+  } catch (e) {
+    showToast("❌ Eroare de conexiune", 3000);
+  } finally {
+    btn.classList.remove("spinning");
+  }
+}
+
+function showToast(msg, duration = 2000) {
+  const toast = document.getElementById("toast");
+  toast.textContent = msg;
+  toast.classList.add("show");
+  if (duration > 0) {
+    setTimeout(() => toast.classList.remove("show"), duration);
+  }
+}
+
+function commitReorder(fromIdx, toIdx) {
+  if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+  const customers = courses[activeTab].customers;
+  const [movedItem] = customers.splice(fromIdx, 1);
+  customers.splice(toIdx, 0, movedItem);
+
+  render();
+
+  clearTimeout(saveTimeout);
+  showToast("⏳ Se salvează ordinea...", 0);
+  saveTimeout = setTimeout(() => {
+    saveOrderToSheet(courses[activeTab].name, customers);
+  }, 600);
+}
+
+async function saveOrderToSheet(courseName, customers) {
+  try {
+    const orderedNames = customers.map(c => c.name);
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "reorder",
+        courseName: courseName,
+        orderedNames: orderedNames
+      })
+    });
+
+    const result = await response.json();
+    if (result.status === "success") {
+      showToast("✅ Ordinea a fost salvată în tabel!", 2500);
+    } else {
+      showToast("⚠️ Eroare la salvare: " + (result.message || ""), 3500);
+    }
+  } catch (err) {
+    showToast("❌ Eroare de rețea la salvare!", 3500);
+  }
+}
+
+function startDrag(e, index) {
+  e.preventDefault();
+  e.stopPropagation();
+
+  const cardEl = document.getElementById("store-" + index);
+  if (!cardEl) return;
+
+  cardEl.classList.remove("open");
+  cardEl.classList.add("dragging");
+
+  dragState = {
+    active: true,
+    sourceIndex: index,
+    currentIndex: index,
+    sourceEl: cardEl
+  };
+
+  document.addEventListener("touchmove", onDragMove, { passive: false });
+  document.addEventListener("touchend", onDragEnd);
+  document.addEventListener("mousemove", onDragMove);
+  document.addEventListener("mouseup", onDragEnd);
+}
+
+function onDragMove(e) {
+  if (!dragState.active) return;
+  e.preventDefault();
+
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+  const scrollZone = 75;
+  const scrollSpeed = 10;
+  if (clientY < scrollZone) {
+    window.scrollBy(0, -scrollSpeed);
+  } else if (clientY > window.innerHeight - scrollZone) {
+    window.scrollBy(0, scrollSpeed);
+  }
+
+  const cards = Array.from(document.querySelectorAll("#app .store"));
+  cards.forEach(c => c.classList.remove("drag-over-top"));
+
+  let targetIdx = dragState.currentIndex;
+
+  for (let i = 0; i < cards.length; i++) {
+    const rect = cards[i].getBoundingClientRect();
+    if (clientY >= rect.top && clientY <= rect.bottom) {
+      const midY = rect.top + rect.height / 2;
+      targetIdx = clientY < midY ? i : Math.min(i + 1, cards.length - 1);
+      if (i !== dragState.sourceIndex) {
+        cards[i].classList.add("drag-over-top");
+      }
+      break;
+    }
+  }
+
+  if (targetIdx !== dragState.currentIndex) {
+    const container = document.getElementById("app");
+    const refCard = cards[targetIdx];
+    if (refCard && refCard !== dragState.sourceEl) {
+      if (targetIdx > dragState.currentIndex) {
+        container.insertBefore(dragState.sourceEl, refCard.nextSibling);
+      } else {
+        container.insertBefore(dragState.sourceEl, refCard);
+      }
+      dragState.currentIndex = targetIdx;
+    }
+  }
+}
+
+function onDragEnd() {
+  if (!dragState.active) return;
+
+  document.removeEventListener("touchmove", onDragMove);
+  document.removeEventListener("touchend", onDragEnd);
+  document.removeEventListener("mousemove", onDragMove);
+  document.removeEventListener("mouseup", onDragEnd);
+
+  if (dragState.sourceEl) {
+    dragState.sourceEl.classList.remove("dragging");
+  }
+  document.querySelectorAll("#app .store").forEach(c => c.classList.remove("drag-over-top"));
+
+  const finalCards = Array.from(document.querySelectorAll("#app .store"));
+  const finalIndex = finalCards.indexOf(dragState.sourceEl);
+  const originIndex = dragState.sourceIndex;
+
+  dragState = { active: false, sourceIndex: null, currentIndex: null, sourceEl: null };
+
+  if (finalIndex !== -1 && finalIndex !== originIndex) {
+    commitReorder(originIndex, finalIndex);
+  }
+}
+
+function toggleDrawer() {
+  const drawer = document.getElementById("drawer");
+  const overlay = document.getElementById("drawerOverlay");
+  const isOpen = drawer.classList.contains("open");
+  if (isOpen) { drawer.classList.remove("open"); overlay.classList.remove("open"); } 
+  else { drawer.classList.add("open"); overlay.classList.add("open"); }
+}
+
+function setTab(index) {
+  activeTab = index;
+  render();
+  toggleDrawer();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function render() {
+  const appEl = document.getElementById("app");
+  const drawerListEl = document.getElementById("drawerList");
+  const headerTitleEl = document.getElementById("headerTitle");
+
+  if (!courses.length) {
+    headerTitleEl.textContent = "Fără date";
+    drawerListEl.innerHTML = "";
+    appEl.innerHTML = `<div class="empty">Nu există curse disponibile</div>`;
+    return;
+  }
+
+  drawerListEl.innerHTML = courses.map((c, i) => {
+    const done = c.customers.filter(x => x.status === "Complet").length;
+    const isActive = i === activeTab;
+    return `
+      <div class="driver-item ${isActive ? 'active' : ''}" onclick="setTab(${i})">
+        <div class="driver-name">${escape(c.name)}</div>
+        <div class="driver-badge">${done}/${c.customers.length}</div>
+      </div>`;
+  }).join("");
+
+  const currentCourse = courses[activeTab];
+  headerTitleEl.textContent = currentCourse ? currentCourse.name : "Selectează o cursă";
+
+  if (!currentCourse || !currentCourse.customers.length) {
+    appEl.innerHTML = `<div class="empty">Niciun client în această cursă</div>`;
+    return;
+  }
+
+  const dragHandleSvg = `
+    <svg viewBox="0 0 24 24">
+      <circle cx="9" cy="6" r="1.7"></circle>
+      <circle cx="15" cy="6" r="1.7"></circle>
+      <circle cx="9" cy="12" r="1.7"></circle>
+      <circle cx="15" cy="12" r="1.7"></circle>
+      <circle cx="9" cy="18" r="1.7"></circle>
+      <circle cx="15" cy="18" r="1.7"></circle>
+    </svg>`;
+
+  appEl.innerHTML = currentCourse.customers.map((cu, i) => {
+    const loadedInCar = cu.status === "Complet";
+    const deliveredDone = isDelivered(cu);
+    const opKey = normName(currentCourse.name) + "::" + normName(cu.name);
+    const isSaving = savingDelivered.has(opKey);
+
+    const loadedBadgeHtml = loadedInCar
+      ? `<span class="status-badge done">✅ Încărcat</span>`
+      : `<span class="status-badge wait">⏳ În așteptare</span>`;
+
+    const deliveredBadgeHtml = deliveredDone
+      ? `<span class="status-badge delivered-tag">🚚 ${escape(cu.deliveredStatus || "Livrat")}</span>`
+      : "";
+
+    const deliverBtnHtml = `
+      <button type="button"
+        class="btn-deliver ${deliveredDone ? 'is-delivered' : ''}"
+        ${isSaving ? 'disabled' : ''}
+        onclick="toggleDelivered(event, ${i})"
+        title="Salvează în coloana AB">
+        ${deliveredDone ? '✓ Livrat' : 'Livrat'}
+      </button>`;
+
+    const productsHtml = cu.products.length
+      ? cu.products.map(p => `
+          <div class="product">
+            <div class="pname">${escape(p.name)}</div>
+            <div class="pval">${escape(p.value)}</div>
+          </div>`).join("")
+      : `<div style="padding:12px; color:var(--text-muted); text-align:center; font-size:13px;">Niciun produs adăugat</div>`;
+
+    const detaliText = getLocationDetails(cu);
+    const photoSrc = getLocationPhoto(cu);
+    const hasInfo = !!(detaliText || photoSrc);
+    const loc = cu.location || allLocations[normName(cu.name)] || null;
+
+    let locationBtnHtml = "";
+    if (loc && (loc.lat || loc.link || loc.address)) {
+      locationBtnHtml = `
+        <div class="btn-location" onclick="event.stopPropagation(); openMapModal(${i})" title="Deschide harta">
+          <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+        </div>`;
+    } else {
+      locationBtnHtml = `
+        <div class="btn-location disabled" onclick="event.stopPropagation();" title="Locație indisponibilă">
+          <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+        </div>`;
+    }
+
+    return `
+      <div class="store" id="store-${i}">
+        <div class="store-header">
+          <div class="drag-handle" 
+               ontouchstart="startDrag(event, ${i})" 
+               onmousedown="startDrag(event, ${i})" 
+               title="Trage pentru a reordona">
+            ${dragHandleSvg}
+          </div>
+
+          <div class="store-info" onclick="toggleStore(${i})">
+            <div class="store-name-row">
+              <span class="store-index">${i + 1}</span>
+              <div class="store-name">${escape(cu.name)}</div>
+              ${hasInfo ? `<button class="customer-info-btn" type="button"
+                onclick="event.stopPropagation(); toggleCustomerDetail(${i})"
+                aria-label="Detalii client" title="Detalii client">!</button>` : ""}
+              ${locationBtnHtml}
+            </div>
+            <div class="status-row">
+              ${loadedBadgeHtml}
+              ${deliveredBadgeHtml}
+              ${deliverBtnHtml}
+            </div>
+          </div>
+
+          <div class="icon-arrow" onclick="toggleStore(${i})">
+            <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </div>
+        </div>
+        ${hasInfo ? `<div class="customer-detail" id="customer-detail-${i}" onclick="event.stopPropagation()">
+          <div class="customer-detail-title">📝 Detalii client</div>
+          ${detaliText ? `<div class="customer-detail-text">${escape(detaliText)}</div>` : ""}
+          ${photoSrc ? `<img class="customer-detail-img" src="${escape(photoSrc)}" alt="Poză livrare" onclick="openPhotoViewer(event, this.src)">` : ""}
+        </div>` : ""}
+        <div class="store-body">
+          <div class="store-body-inner">
+            ${productsHtml}
+          </div>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function toggleCustomerDetail(i) {
+  if (dragState.active) return;
+  const el = document.getElementById("store-" + i);
+  if (el) el.classList.toggle("details-open");
+}
+
+function toggleStore(i) { 
+  if (dragState.active) return;
+  const el = document.getElementById("store-" + i);
+  if (el) el.classList.toggle("open"); 
+}
+
+function openMapModal(index) {
+  const cu = courses[activeTab]?.customers?.[index];
+  const loc = cu?.location || allLocations[normName(cu?.name)] || {};
+  let coordinate = "";
+  if (loc.lat && loc.lng) {
+    coordinate = `${loc.lat},${loc.lng}`;
+  } else if (loc.link && String(loc.link).startsWith("http")) {
+    coordinate = loc.link;
+  } else if (loc.address) {
+    coordinate = loc.address;
+  }
+
+  const isUrl = String(coordinate).startsWith("http");
+  document.getElementById("btnGoogleMaps").href = isUrl ? coordinate : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinate)}`;
+  document.getElementById("btnAppleMaps").href = isUrl ? coordinate : `https://maps.apple.com/?q=${encodeURIComponent(coordinate)}`;
+  
+  let wazeUrl = (loc.lat && loc.lng) 
+    ? `https://waze.com/ul?ll=${loc.lat},${loc.lng}&navigate=yes`
+    : `https://waze.com/ul?q=${encodeURIComponent(coordinate)}`;
+  document.getElementById("btnWaze").href = wazeUrl;
+
+  document.getElementById("mapModal").classList.add("open");
+}
+
+function closeMapModal(e) {
+  if (e && e.target !== e.currentTarget) return;
+  document.getElementById("mapModal").classList.remove("open");
+}
+
+function escape(s) {
+  return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+
+/* ===== CHAT ZILNIC ===== */
+const CHAT_API_URL = "https://script.google.com/macros/s/AKfycbxOaEdZ8iJfERPIYAxR0CydE5jgxESNL_n4qRcNKEeANrgAn8kV8xleEGFbxfKqiTji6w/exec";   // URL-ul de la Deploy al scriptului de chat
+const CHAT_FAST = 3000;    // interval când chatul e deschis
+const CHAT_SLOW = 15000;   // interval când e închis (doar pentru insigna roșie)
+
+let chatMsgs = [];
+let chatOpen = false;
+let chatBusy = false;
+let chatDay = "";
+
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+let chatMe = lsGet("ayt_chat_me", "");
+let chatSeen = Number(lsGet("ayt_chat_seen", "0"));
+
+async function chatCall(payload) {
+  const r = await fetch(CHAT_API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(payload)
+  });
+  return r.json();
+}
+
+async function chatPoll(force) {
+  if ((chatBusy && !force) || document.hidden) return;
+  chatBusy = true;
+  try {
+    const since = chatMsgs.length ? chatMsgs[chatMsgs.length - 1].id : 0;
+    const d = await chatCall({ action: "chatList", since: since });
+    if (d.status !== "success") return;
+    if (chatDay && d.today !== chatDay) chatMsgs = [];   // a trecut miezul nopții
+    chatDay = d.today;
+    const known = new Set(chatMsgs.map(m => m.id));
+    d.messages.forEach(m => { if (!known.has(m.id)) chatMsgs.push(m); });
+    chatMsgs.sort((a, b) => a.id - b.id);
+    chatRender();
+  } catch (e) { /* tăcut */ }
+  finally { chatBusy = false; }
+}
+
+function chatRender(forceScroll) {
+  const badge = document.getElementById("chatBadge");
+  const n = chatOpen ? 0 : chatMsgs.filter(m => m.id > chatSeen && m.sender !== chatMe).length;
+  badge.textContent = n > 9 ? "9+" : String(n);
+  badge.classList.toggle("show", n > 0);
+  document.getElementById("chatWho").textContent = chatMe ? "👤 " + chatMe : "Alege numele";
+  if (!chatOpen) return;
+
+  if (chatMsgs.length) {
+    chatSeen = Math.max(chatSeen, chatMsgs[chatMsgs.length - 1].id);
+    lsSet("ayt_chat_seen", String(chatSeen));
+  }
+
+  const list = document.getElementById("chatList");
+  const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+  list.innerHTML = chatMsgs.length
+    ? chatMsgs.map(m => {
+        const mine = m.sender === chatMe;
+        return `<div class="chat-msg ${mine ? "mine" : ""}">
+          <div class="chat-meta">${mine ? "" : escape(m.sender) + " · "}${escape(m.time)}</div>
+          <div class="chat-text">${escape(m.text)}</div>
+        </div>`;
+      }).join("")
+    : `<div class="chat-empty">Niciun mesaj azi</div>`;
+  if (forceScroll || nearBottom) list.scrollTop = list.scrollHeight;
+}
+
+function toggleChat() {
+  chatOpen = !chatOpen;
+  document.getElementById("chatPanel").classList.toggle("open", chatOpen);
+  if (chatOpen) {
+    if (!chatMe) chatShowPicker();
+    chatRender(true);
+    chatPoll(true);
+  } else {
+    document.getElementById("chatInput").blur();
+    chatRender();
+  }
+}
+
+function chatShowPicker() {
+  const pick = document.getElementById("chatPick");
+  pick.innerHTML = `<div class="chat-pick-title">Cum te cheamă?</div>
+    <input id="chatNameInput" class="chat-name-input" type="text" maxlength="30" autocomplete="off"
+           placeholder="Scrie numele tău" value="${escape(chatMe)}"
+           onkeydown="if(event.key==='Enter'){chatSaveName();}">
+    <button type="button" class="chat-name-go" onclick="chatSaveName()">Începe chatul</button>`;
+  pick.style.display = "flex";
+  setTimeout(() => { const i = document.getElementById("chatNameInput"); if (i) i.focus(); }, 80);
+}
+
+function chatSaveName() {
+  const v = document.getElementById("chatNameInput").value.trim().slice(0, 30);
+  if (!v) return;
+  chatMe = v;
+  lsSet("ayt_chat_me", chatMe);   // rămâne salvat pe acest telefon
+  document.getElementById("chatPick").style.display = "none";
+  chatRender(true);
+}
+
+async function chatSend() {
+  const inp = document.getElementById("chatInput");
+  const text = inp.value.trim();
+  if (!text) return;
+  if (!chatMe) { chatShowPicker(); return; }
+  const btn = document.getElementById("chatSendBtn");
+  btn.disabled = true;
+  try {
+    const d = await chatCall({ action: "chatSend", sender: chatMe, text: text });
+    if (d.status === "success") {
+      inp.value = "";
+      await chatPoll(true);
+      chatRender(true);
+    } else {
+      showToast("⚠️ " + (d.message || "Eroare la trimitere"), 3000);
+    }
+  } catch (e) {
+    showToast("❌ Eroare de rețea", 3000);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function chatLoop() {
+  chatPoll().finally(() => setTimeout(chatLoop, chatOpen ? CHAT_FAST : CHAT_SLOW));
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) chatPoll(); });
+chatRender();
+chatLoop();
+/* ===== SFÂRȘIT CHAT ===== */
+
+loadData();
+</script>
+
+<!-- ===== OPTIMIZARE TRASEU ===== -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  #rtNext{background:#33ccff!important}
+  #rtView{background:#10b981!important}
+  #rtOpen,#rtNext,#rtView{display:block;width:calc(100% - 32px);max-width:668px;margin:12px auto 0;padding:14px;border:none;border-radius:16px;background:var(--accent);color:#0a0f1c;font-size:15px;font-weight:800;cursor:pointer}
+  #rtModal .modal-content{max-height:90dvh;overflow-y:auto}
+  .rt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .rt-grid label{font-size:12px;color:var(--text-muted);display:flex;flex-direction:column;gap:5px}
+  .rt-grid .wide{grid-column:1/-1}
+  .rt-grid input{width:100%;min-width:0;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:var(--text-main);font-size:16px}
+  .rt-btn{width:100%;padding:14px;border:none;border-radius:14px;margin-top:8px;font-size:15px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.1);color:var(--text-main)}
+  .rt-btn.main{background:var(--accent);color:#0a0f1c}
+  .rt-btn:disabled{opacity:.5}
+  #rtOut{font-size:14px;line-height:1.6;margin-top:12px}
+  #rtOut table{width:100%;border-collapse:collapse;margin-bottom:8px}
+  #rtOut td,#rtOut th{padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.08);text-align:right}
+  #rtOut td:first-child{text-align:left;color:var(--text-muted)}
+  #rtOut .warn{color:var(--warning)}
+  #rtMap{height:360px;border-radius:14px;margin-top:12px}
+  .rt-pin{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#d4af37;color:#0a0f1c;font:800 12px sans-serif;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+</style>
+<div class="modal-overlay" id="rtModal" onclick="if(event.target===this)rtClose()">
+  <div class="modal-content">
+    <div class="modal-title">🧭 Cel mai bun traseu</div>
+    <div class="rt-grid">
+      <label class="wide">Sediul firmei (lat,lng)<input id="rtDepot" placeholder="44.4268,26.1025"></label>
+      <button type="button" class="rt-btn wide" onclick="rtSaveDepot()">📍 Sunt la firmă – salvează locația</button>
+      <label>Ora plecării<input id="rtTime" type="time"></label>
+      <label>Minute / magazin<input id="rtService" type="number" min="0" value="10"></label>
+      <label>Consum L/100km<input id="rtCons" type="number" min="0" step="0.1" value="10"></label>
+      <label>Preț combustibil RON/L<input id="rtFuel" type="number" min="0" step="0.01" placeholder="scrie prețul"></label>
+      <label>Cost șofer RON/oră<input id="rtWage" type="number" min="0" placeholder="opțional"></label>
+      <label>PIN traseu<input id="rtPin" type="password"></label>
+      <label class="wide" style="flex-direction:row;align-items:center"><input id="rtReturn" type="checkbox" checked style="width:auto"> Mă întorc la depozit</label>
+    </div>
+    <button class="rt-btn main" id="rtCalc" onclick="rtCalculate()">Calculează</button>
+    <div id="rtOut"></div>
+    <div id="rtMap" hidden></div>
+    <button class="rt-btn main" id="rtApply" onclick="rtApply()" hidden>Aplică și salvează ordinea</button>
+    <button class="rt-btn" onclick="rtClose()">Închide</button>
+  </div>
+</div>
+<script>
+/* ⚠️ Linkul de la Deploy al Router.gs. Gol = ordine aproximativă, în linie dreaptă, fără trafic. */
+const ROUTE_API_URL = "";
+
+const RT_FIELDS = ["rtDepot","rtService","rtCons","rtFuel","rtWage","rtPin"];
+let rtPlan = null, rtRun = 0;
+const rtEl = id => document.getElementById(id);
+
+(function rtInit() {
+  const b = document.createElement("button");
+  b.id = "rtOpen"; b.type = "button"; b.textContent = "🧭 Optimizează traseul";
+  b.onclick = () => {
+    rtPlan = null; rtEl("rtOut").innerHTML = ""; rtEl("rtApply").hidden = true; rtEl("rtMap").hidden = true;
+    const d = new Date(Date.now() + 10 * 60000);
+    rtEl("rtTime").value = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    rtEl("rtModal").classList.add("open");
+  };
+  document.getElementById("app").before(b);
+  const w = document.createElement("button");
+  w.id = "rtNext"; w.type = "button"; w.textContent = "🚗 Următorul magazin în Waze";
+  w.onclick = rtNextWaze;
+  b.after(w);
+  const v = document.createElement("button");
+  v.id = "rtView"; v.type = "button"; v.textContent = "🗺️ Harta traseului";
+  v.onclick = rtShowCurrent;
+  w.after(v);
+  RT_FIELDS.forEach(id => {
+    const v = lsGet("ayt_" + id, null);
+    if (v !== null) rtEl(id).value = v;
+    rtEl(id).addEventListener("change", () => lsSet("ayt_" + id, rtEl(id).value));
+  });
+})();
+
+/* primul magazin nelivrat, în ordinea din listă */
+function rtNextWaze() {
+  const cu = courses[activeTab]?.customers.find(c => !isDelivered(c));
+  if (!cu) { showToast("✅ Toate magazinele sunt livrate", 2500); return; }
+  const loc = cu.location || allLocations[normName(cu.name)] || {};
+  const p = rtPoint(cu);
+  const q = p && p.lat !== undefined ? `ll=${p.lat},${p.lng}` : loc.address ? `q=${encodeURIComponent(loc.address)}` : "";
+  if (!q) { showToast("⚠️ Fără locație: " + cu.name, 3500); return; }
+  window.open(`https://waze.com/ul?${q}&navigate=yes`, "_blank");
+}
+
+function rtClose() { rtRun++; rtEl("rtModal").classList.remove("open"); rtEl("rtCalc").disabled = false; }
+
+function rtPoint(cu) {
+  const loc = cu.location || allLocations[normName(cu.name)] || {};
+  const num = v => parseFloat(String(v ?? "").replace(",", "."));
+  const lat = num(loc.lat), lng = num(loc.lng);
+  if (isFinite(lat) && isFinite(lng) && (lat || lng)) return { lat, lng };
+  const m = String(loc.link || "").match(/(?:@|[?&](?:q|ll)=|!3d)(-?\d+\.\d+)(?:,|!4d)(-?\d+\.\d+)/);
+  if (m) return { lat: +m[1], lng: +m[2] };
+  if (ROUTE_API_URL && loc.address) return { address: String(loc.address) };
+  return null;
+}
+
+function rtKm(a, b) {
+  if (a.lat === undefined || b.lat === undefined) return 50; // adresă fără coordonate
+  const r = Math.PI / 180;
+  const h = Math.sin((b.lat - a.lat) * r / 2) ** 2 +
+    Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+function rtLength(start, list, end) {
+  const path = [start, ...list.map(x => x.p)];
+  if (end) path.push(end);
+  return path.slice(1).reduce((s, p, i) => s + rtKm(path[i], p), 0);
+}
+
+/* cel mai apropiat vecin + îmbunătățire 2-opt */
+function rtLocalOrder(start, stops, end) {
+  const left = [...stops], route = [];
+  let cur = start;
+  while (left.length) {
+    let best = 0;
+    left.forEach((x, i) => { if (rtKm(cur, x.p) < rtKm(cur, left[best].p)) best = i; });
+    const [next] = left.splice(best, 1);
+    route.push(next); cur = next.p;
+  }
+  let len = rtLength(start, route, end), better = true;
+  while (better) {
+    better = false;
+    for (let i = 0; i < route.length - 1; i++) {
+      for (let j = i + 1; j < route.length; j++) {
+        const cand = [...route.slice(0, i), ...route.slice(i, j + 1).reverse(), ...route.slice(j + 1)];
+        const l = rtLength(start, cand, end);
+        if (l < len - 0.001) { route.splice(0, route.length, ...cand); len = l; better = true; }
+      }
+    }
+  }
+  return route;
+}
+
+/* Google acceptă 25 opriri intermediare pe apel: listele lungi se împart */
+async function rtGoogle(start, list, end, optimize, departure, serviceSec) {
+  const path = [{ p: start }, ...list];
+  if (end) path.push({ p: end, isEnd: true });
+  const total = { meters: 0, seconds: 0, staticSeconds: 0, order: [] };
+  let i = 0, when = departure.getTime();
+  while (i < path.length - 1) {
+    const last = Math.min(i + 26, path.length - 1);
+    const mid = path.slice(i + 1, last);
+    const res = await fetch(ROUTE_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "route", pin: rtEl("rtPin").value, optimize,
+        departure: new Date(when).toISOString(),
+        origin: path[i].p, destination: path[last].p, stops: mid.map(x => x.p)
+      })
+    });
+    const d = await res.json();
+    if (d.status !== "success") throw new Error(d.message || "Eroare traseu");
+    total.meters += d.meters; total.seconds += d.seconds; total.staticSeconds += d.staticSeconds;
+    total.order.push(...d.order.map(k => mid[k]));
+    if (!path[last].isEnd) total.order.push(path[last]);
+    when += (d.seconds + (mid.length + 1) * serviceSec) * 1000;
+    i = last;
+  }
+  return total;
+}
+
+/* ---------- drumuri reale (OpenStreetMap / OSRM, gratuit) ---------- */
+const OSRM = "https://routing.openstreetmap.de/routed-car";
+
+async function rtOsrm(service, points, query) {
+  const coords = points.map(p => p.lng + "," + p.lat).join(";");
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(`${OSRM}/${service}/v1/driving/${coords}?${query}`, { signal: ctl.signal });
+    const d = await r.json();
+    if (d.code !== "Ok") throw new Error(d.code);
+    return d;
+  } finally { clearTimeout(t); }
+}
+
+/* M = distanțe între puncte; 0 = firma, 1..n = magazine */
+function rtCost(M, order, back) {
+  let c = 0, prev = 0;
+  for (const i of order) { c += M[prev][i]; prev = i; }
+  return back ? c + M[prev][0] : c;
+}
+
+/* inversare segmente + mutare de 1-3 magazine, până nu mai scade distanța */
+function rtImprove(M, order, back, deadline) {
+  let best = order, len = rtCost(M, best, back), better = true;
+  const n = best.length;
+  const test = cand => {
+    const l = rtCost(M, cand, back);
+    if (l < len - 0.5) { best = cand; len = l; better = true; }
+  };
+  while (better && Date.now() < deadline) {
+    better = false;
+    for (let i = 0; i < n - 1; i++)
+      for (let j = i + 1; j < n; j++)
+        test([...best.slice(0, i), ...best.slice(i, j + 1).reverse(), ...best.slice(j + 1)]);
+    for (let size = 1; size <= 3; size++)
+      for (let i = 0; i + size <= n; i++)
+        for (let j = 0; j <= n - size; j++) {
+          if (i === j) continue;
+          const rest = [...best], seg = rest.splice(i, size);
+          rest.splice(j, 0, ...seg);
+          test(rest);
+        }
+  }
+  return best;
+}
+
+function rtSolve(M, back, ms = 1500) {
+  const n = M.length - 1, deadline = Date.now() + ms;
+  const left = Array.from({ length: n }, (_, i) => i + 1), first = [];
+  let cur = 0;
+  while (left.length) {
+    let k = 0;
+    left.forEach((x, i) => { if (M[cur][x] < M[cur][left[k]]) k = i; });
+    cur = left.splice(k, 1)[0]; first.push(cur);
+  }
+  let best = rtImprove(M, first, back, deadline);
+  /* perturbări repetate ca să nu rămână într-o soluție locală */
+  for (let it = 0; n > 3 && it < 200 && Date.now() < deadline; it++) {
+    const [a, b, c] = [0, 0, 0].map(() => 1 + Math.floor(Math.random() * (n - 1))).sort((x, y) => x - y);
+    const cand = rtImprove(M, [...best.slice(0, a), ...best.slice(b, c), ...best.slice(a, b), ...best.slice(c)], back, deadline);
+    if (rtCost(M, cand, back) < rtCost(M, best, back) - 0.5) best = cand;
+  }
+  return best;
+}
+
+/* ---------- hartă ---------- */
+let rtMapObj = null, rtLayer = null;
+
+async function rtDraw(start, list, back) {
+  if (typeof L === "undefined") return;
+  const run = rtRun, box = rtEl("rtMap");
+  const pts = list.map(x => x.p).filter(p => p.lat !== undefined);
+  const path = [start, ...pts, ...(back ? [start] : [])];
+  let line = path.map(p => [p.lat, p.lng]), road = false;
+  try {
+    const d = await rtOsrm("route", path, "overview=full&geometries=geojson");
+    line = d.routes[0].geometry.coordinates.map(c => [c[1], c[0]]); road = true;
+  } catch (e) { /* rămâne linia dreaptă */ }
+  if (run !== rtRun) return;
+
+  box.hidden = false;
+  if (!rtMapObj) {
+    rtMapObj = L.map(box);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      { maxZoom: 19, attribution: "© OpenStreetMap · OSRM" }).addTo(rtMapObj);
+  }
+  if (rtLayer) rtLayer.remove();
+  rtLayer = L.layerGroup().addTo(rtMapObj);
+  const pin = (p, text, name) => L.marker([p.lat, p.lng], {
+    icon: L.divIcon({ className: "", html: `<div class="rt-pin">${text}</div>`, iconSize: [26, 26] })
+  }).bindPopup(escape(name)).addTo(rtLayer);
+  L.polyline(line, { color: "#2563eb", weight: 4, dashArray: road ? null : "6 8" }).addTo(rtLayer);
+  list.forEach((x, i) => { if (x.p.lat !== undefined) pin(x.p, i + 1, x.c.name); });
+  pin(start, "🏢", "Sediul firmei");
+  setTimeout(() => {
+    rtMapObj.invalidateSize();
+    rtMapObj.fitBounds(L.latLngBounds(line), { padding: [20, 20] });
+  }, 450);
+}
+
+async function rtShowCurrent() {
+  rtEl("rtOpen").click();
+  const run = ++rtRun, course = courses[activeTab], out = rtEl("rtOut");
+  if (!course) return;
+  out.textContent = "⏳ Se încarcă harta...";
+  try {
+    const list = course.customers.filter(c => !isDelivered(c))
+      .map(c => ({ c, p: rtPoint(c) })).filter(x => x.p && x.p.lat !== undefined);
+    if (!list.length) throw new Error("Niciun magazin nelivrat cu locație");
+    const start = await rtStartPoint();
+    if (run !== rtRun) return;
+    out.innerHTML = `<ol>${list.map(x => `<li>${escape(x.c.name)}</li>`).join("")}</ol>`;
+    await rtDraw(start, list, rtEl("rtReturn").checked);
+  } catch (e) {
+    if (run === rtRun) out.innerHTML = `<div class="warn">${escape(e.message || "Eroare")}</div>`;
+  }
+}
+
+function rtSaveDepot() {
+  navigator.geolocation?.getCurrentPosition(p => {
+    rtEl("rtDepot").value = p.coords.latitude.toFixed(6) + "," + p.coords.longitude.toFixed(6);
+    lsSet("ayt_rtDepot", rtEl("rtDepot").value);
+    showToast("✅ Sediul firmei salvat", 2500);
+  }, () => showToast("❌ Nu pot citi locația", 3000), { enableHighAccuracy: true, timeout: 15000 });
+}
+
+function rtStartPoint() {
+  const t = rtEl("rtDepot").value.trim();
+  if (t) {
+    const m = t.match(/^(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)$/);
+    if (!m) return Promise.reject(new Error("Depozit: scrie lat,lng cu punct zecimal"));
+    return Promise.resolve({ lat: +m[1], lng: +m[2] });
+  }
+  return new Promise((ok, fail) => {
+    if (!navigator.geolocation) return fail(new Error("GPS indisponibil"));
+    navigator.geolocation.getCurrentPosition(
+      p => ok({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => fail(new Error("Nu pot citi locația. Scrie depozitul manual.")),
+      { enableHighAccuracy: true, timeout: 15000 });
+  });
+}
+
+async function rtCalculate() {
+  const run = ++rtRun, out = rtEl("rtOut"), btn = rtEl("rtCalc");
+  const course = courses[activeTab];
+  rtPlan = null; rtEl("rtApply").hidden = true; rtEl("rtMap").hidden = true;
+  if (!course) return;
+  btn.disabled = true; out.textContent = "⏳ Se calculează...";
+  try {
+    const done = course.customers.filter(isDelivered);
+    const todo = course.customers.filter(c => !isDelivered(c)).map(c => ({ c, p: rtPoint(c) }));
+    const stops = todo.filter(x => x.p), missing = todo.filter(x => !x.p);
+    if (stops.length < 2) throw new Error("Trebuie cel puțin 2 magazine nelivrate cu locație");
+
+    const start = await rtStartPoint();
+    const back = rtEl("rtReturn").checked ? start : null;
+    const [h, m] = (rtEl("rtTime").value || "08:00").split(":").map(Number);
+    const departure = new Date(); departure.setHours(h, m, 0, 0);
+    const serviceSec = (+rtEl("rtService").value || 0) * 60;
+
+    let best = rtLocalOrder(start, stops, back), now, neu, road = false;
+    if (ROUTE_API_URL) {
+      // pe traseu deschis, ultimul magazin din ordinea locală rămâne final
+      now = await rtGoogle(start, stops, back, false, departure, serviceSec);
+      neu = await rtGoogle(start, best, back, true, departure, serviceSec);
+      best = neu.order;
+    } else {
+      try {
+        if (stops.length > 99) throw new Error("prea multe");
+        const t = await rtOsrm("table", [start, ...stops.map(x => x.p)], "annotations=distance,duration");
+        const M = t.distances, T = t.durations;
+        if (M.some(r => r.includes(null))) throw new Error("fără drum");
+        const cur = stops.map((_, i) => i + 1), sol = rtSolve(M, !!back);
+        const stat = o => ({ meters: rtCost(M, o, !!back), seconds: rtCost(T, o, !!back) });
+        now = stat(cur); neu = stat(sol);
+        best = sol.map(i => stops[i - 1]);
+        road = true;
+      } catch (e) {
+        now = { meters: rtLength(start, stops, back) * 1000 };
+        neu = { meters: rtLength(start, best, back) * 1000 };
+      }
+    }
+    if (run !== rtRun) return;
+
+    const fuel = parseFloat(rtEl("rtFuel").value), cons = +rtEl("rtCons").value || 0, wage = +rtEl("rtWage").value || 0;
+    const hm = s => Math.floor(Math.round(s / 60) / 60) + "h " + (Math.round(s / 60) % 60) + "m";
+    const row = (label, f) => `<tr><td>${label}</td><td>${f(now)}</td><td><b>${f(neu)}</b></td></tr>`;
+    let rows = row(ROUTE_API_URL || road ? "Distanță" : "Distanță în linie dreaptă", r => (r.meters / 1000).toFixed(1) + " km");
+    if (ROUTE_API_URL || road) {
+      const work = r => r.seconds + stops.length * serviceSec;
+      const money = r => (isFinite(fuel) ? r.meters / 1000 * cons / 100 * fuel : 0) + work(r) / 3600 * wage;
+      rows += row("La volan", r => hm(r.seconds));
+      if (ROUTE_API_URL) rows += row("din care trafic", r => hm(Math.max(0, r.seconds - r.staticSeconds)));
+      rows += row("Gata la", r => new Date(Math.max(departure, Date.now()) + work(r) * 1000).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" }));
+      if (isFinite(fuel)) rows += row("Combustibil", r => (r.meters / 1000 * cons / 100 * fuel).toFixed(0) + " RON");
+      if (isFinite(fuel) || wage) rows += row(isFinite(fuel) ? "Cost total" : "Cost șofer", r => money(r).toFixed(0) + " RON");
+    }
+    const worse = ROUTE_API_URL ? neu.seconds >= now.seconds && neu.meters >= now.meters : neu.meters >= now.meters;
+    out.innerHTML =
+      (ROUTE_API_URL ? "" : road ? `<div class="warn">ℹ️ Distanțe pe drumuri reale. Timpii nu includ traficul.</div>` : `<div class="warn">⚠️ Serverul de rute nu răspunde: estimare în linie dreaptă.</div>`) +
+      `<table><tr><th></th><th>Acum</th><th>Nou</th></tr>${rows}</table>` +
+      (worse ? `<div class="warn">Ordinea actuală este deja la fel de bună sau mai bună.</div>` : "") +
+      (missing.length ? `<div class="warn">Fără locație (puse la final): ${missing.map(x => escape(x.c.name)).join(", ")}</div>` : "") +
+      `<ol>${best.map(x => `<li>${escape(x.c.name)}</li>`).join("")}</ol>`;
+    rtPlan = {
+      course: course.name,
+      before: course.customers.map(c => c.name).join("|"),
+      names: [...done, ...best.map(x => x.c), ...missing.map(x => x.c)]
+    };
+    rtEl("rtApply").hidden = false;
+    await rtDraw(start, best.filter(x => x.p), !!back);
+  } catch (e) {
+    if (run === rtRun) out.innerHTML = `<div class="warn">${escape(e.message || "Eroare")}</div>`;
+  } finally {
+    if (run === rtRun) btn.disabled = false;
+  }
+}
+
+function rtApply() {
+  const course = courses[activeTab];
+  if (!rtPlan || !course || course.name !== rtPlan.course ||
+      course.customers.map(c => c.name).join("|") !== rtPlan.before) {
+    showToast("⚠️ Cursa s-a schimbat. Calculează din nou.", 3000); return;
+  }
+  course.customers = rtPlan.names;
+  render(); rtClose();
+  showToast("⏳ Se salvează ordinea...", 0);
+  saveOrderToSheet(course.name, course.customers);
+}
+</script>
+<!-- ===== SFÂRȘIT OPTIMIZARE TRASEU ===== -->
+
+</body>
+</html>
